@@ -1,6 +1,8 @@
 ﻿using Android.App;
 using Android.Views;
 
+using AndroidX.Activity;
+
 using Microsoft.Maui.Platform;
 
 using static Android.Views.View;
@@ -129,11 +131,21 @@ public partial class PopupService
         }
         pv.Touch += touchHandler;
 
+        // The activity's lifecycle takes its callbacks off when it stops and adds them again, in
+        // the same order, when it starts. Tied to it too, the popup's stays ahead of them.
+        PopupBackCallback? backCallback = null;
+        if (activity is ComponentActivity componentActivity)
+        {
+            backCallback = new PopupBackCallback(this, page);
+            componentActivity.OnBackPressedDispatcher.AddCallback(componentActivity, backCallback);
+        }
+
         var action = new DisposableAction(() =>
         {
             pv.ViewAttachedToWindow -= attachedHandler;
             pv.ViewDetachedFromWindow -= detachedHandler;
             pv.Touch -= touchHandler;
+            backCallback?.Remove();
 
             if (pv.ViewTreeObserver?.IsAlive is true)
                 pv.ViewTreeObserver.RemoveOnGlobalLayoutListener(keyboardListener);

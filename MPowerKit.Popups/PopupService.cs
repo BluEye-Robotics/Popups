@@ -120,12 +120,31 @@ public partial class PopupService : IPopupService
 
 		animated = animated && AnimationHelper.SystemAnimationsEnabled;
 
-		if (animated)
+		// A popup left half closed covers the window and takes its input for good, so it comes off
+		// even when its animation or what listens to it disappearing fails. The error still
+		// reaches the caller.
+		try
 		{
-			await page.DisappearingAnimation();
+			if (animated)
+			{
+				await page.DisappearingAnimation();
+			}
 		}
+		finally
+		{
+			try
+			{
+				page.SendDisappearing();
+			}
+			finally
+			{
+				RemovePopup(page, parentWindow, animated);
+			}
+		}
+	}
 
-		page.SendDisappearing();
+	private void RemovePopup(PopupPage page, Window parentWindow, bool animated)
+	{
 		DetachFromWindow(page, page.Handler!, parentWindow);
 
 		parentWindow.RemoveLogicalChild(page);
